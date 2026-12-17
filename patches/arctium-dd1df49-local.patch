@@ -1,0 +1,275 @@
+--- a/src/Arctium.WoW.Launcher.csproj
++++ b/src/Arctium.WoW.Launcher.csproj
+@@ -65,6 +65,6 @@
+     </PropertyGroup>
+ 
+     <ItemGroup>
+-        <PackageReference Include="System.CommandLine" Version="2.0.0-*" />
++        <PackageReference Include="System.CommandLine" Version="2.0.0-beta4.22272.1" />
+     </ItemGroup>
+ </Project>
+--- a/src/IO/WinMemory.cs
++++ b/src/IO/WinMemory.cs
+@@ -10,7 +10,8 @@
+ {
+     public byte[] Data { get; set; }
+ 
+-    public nint BaseAddress { get; }
++    public nint BaseAddress { get; private set; }
++    public int ImageSize { get; private set; }
+ 
+     ProcessBasicInformation _peb;
+ 
+@@ -24,12 +25,18 @@
+         if (processInformation.ProcessHandle == 0)
+             throw new InvalidOperationException("No valid process found.");
+ 
+-        BaseAddress = ReadImageBaseFromPEB(processInformation.ProcessHandle);
+-
+-        if (BaseAddress == 0)
++        for (var attempt = 0; attempt < 50 && BaseAddress == 0; ++attempt)
++        {
++            BaseAddress = ReadImageBaseFromPEB(processInformation.ProcessHandle);
++            if (BaseAddress == 0)
++                Thread.Sleep(100);
++        }
++
++        ImageSize = (int)binaryLength;
++        if (BaseAddress == 0 && !FindImageBase(ImageSize))
+             throw new InvalidOperationException("Error while reading PEB data.");
+ 
+-        Data = Read(BaseAddress, (int)binaryLength);
++        Data = Read(BaseAddress, ImageSize);
+ 
+         _patchList = new Dictionary<string, (long Address, byte[] Data)>();
+     }
+@@ -69,17 +76,30 @@
+ 
+     public byte[] Read(nint address, int size)
+     {
++        size = size <= 0 ? ImageSize : Math.Min(size, ImageSize);
+         try
+         {
+             var buffer = new byte[size];
+-
+-            if (ReadProcessMemory(_processHandle, address, buffer, size, out var dummy))
++            var anyRead = false;
++            const int pageSize = 0x1000;
++
++            for (var offset = 0; offset < size; offset += pageSize)
++            {
++                var chunkSize = Math.Min(pageSize, size - offset);
++                var chunk = new byte[chunkSize];
++                if (!ReadProcessMemory(_processHandle, address + offset, chunk, chunk.Length, out var dummy))
++                    continue;
++
++                Buffer.BlockCopy(chunk, 0, buffer, offset, chunkSize);
++                anyRead = true;
++            }
++
++            if (anyRead)
+                 return buffer;
+-
+         }
+         catch (Exception ex)
+         {
+-            Console.WriteLine(ex.Message);
++            Console.WriteLine($"Read failed at 0x{address:X}, size 0x{size:X}: {ex.Message}");
+         }
+ 
+         return null;
+@@ -141,12 +161,9 @@
+         if (patchOffset == 0)
+         {
+             Console.ForegroundColor = ConsoleColor.Yellow;
+-
+-            Console.WriteLine($"[{patchName}] No result found.");
+-            Console.WriteLine("Press any key to exit...");
+-            Console.ReadKey();
+-
+-            Launcher.CancellationTokenSource.Cancel();
++            Console.WriteLine($"[{patchName}] No result found; skipping.");
++            Console.ResetColor();
++            return Task.CompletedTask;
+         }
+ 
+         while (Read(patchOffset, patch.Length)?.SequenceEqual(patch) == false)
+@@ -195,14 +212,9 @@
+         // No result for the given pattern.
+         if (patchOffset == 0)
+         {
+-            Console.ForegroundColor = ConsoleColor.Red;
+-            Console.WriteLine($"[{patchName}] No result found.");
++            Console.ForegroundColor = ConsoleColor.Yellow;
++            Console.WriteLine($"[{patchName}] No result found; skipping.");
+             Console.ResetColor();
+-            Console.WriteLine("Press any key to exit...");
+-            Console.ReadKey();
+-
+-            Launcher.CancellationTokenSource.Cancel();
+-
+             return Task.CompletedTask;
+         }
+ 
+@@ -320,9 +332,54 @@
+         }
+ 
+         if (VirtualQueryEx(_processHandle, BaseAddress, out var mbi, MemoryBasicInformation.Size) != 0)
+-            return RemapAndPatch(mbi.BaseAddress, (int)mbi.RegionSize);
++            return RemapAndPatch(mbi.BaseAddress, ImageSize);
+ 
+         return false;
++    }
++
++    public bool FindImageBase(int minimumImageSize)
++    {
++        nint bestBase = 0;
++        uint bestSize = 0;
++        nint address = 0;
++
++        while (true)
++        {
++            if (VirtualQueryEx(_processHandle, address, out var mbi, MemoryBasicInformation.Size) == 0 || mbi.RegionSize <= 0)
++                break;
++
++            if (mbi.State == MemState.Commit)
++            {
++                var header = new byte[0x400];
++                if (ReadProcessMemory(_processHandle, mbi.BaseAddress, header, header.Length, out _)
++                    && header[0] == (byte)'M' && header[1] == (byte)'Z')
++                {
++                    var peOffset = BitConverter.ToInt32(header, 0x3C);
++                    if (peOffset > 0 && peOffset + 60 < header.Length)
++                    {
++                        var imageSize = BitConverter.ToUInt32(header, peOffset + 24 + 56);
++                        if (imageSize >= minimumImageSize && imageSize > bestSize)
++                        {
++                            bestBase = mbi.BaseAddress;
++                            bestSize = imageSize;
++                        }
++                    }
++                }
++            }
++
++            var next = mbi.BaseAddress + mbi.RegionSize;
++            if (next <= address)
++                break;
++            address = next;
++        }
++
++        if (bestBase == 0)
++            return false;
++
++        BaseAddress = bestBase;
++        ImageSize = (int)bestSize;
++        Console.WriteLine($"Found client image at 0x{BaseAddress:X} (size 0x{bestSize:X})");
++        return true;
+     }
+ 
+     /// Private functions.
+--- a/src/Launcher.cs
++++ b/src/Launcher.cs
+@@ -19,7 +19,7 @@
+         var gameVersion = commandLineResult.GetValueForOption(LaunchOptions.Version);
+         var (subFolder, binaryName, majorGameVersion, minGameBuild) = gameVersion switch
+         {
+-            GameVersion.Retail => ("_retail_", "Wow.exe", new[] { 9, 10 }, 37862),
++            GameVersion.Retail => ("_retail_", "Wow.exe", new[] { 9, 10, 11, 12 }, 37862),
+             GameVersion.Classic => ("_classic_", "WowClassic.exe", new[] { 2, 3 }, 39926),
+             GameVersion.ClassicEra => ("_classic_era_", "WowClassic.exe", new[] { 1 }, 40347),
+             _ => throw new NotImplementedException("Invalid game version specified."),
+@@ -51,7 +51,12 @@
+             gameBinaryPath = $"{gameFolder}/{binaryName}";
+         }
+ 
+-        if (!File.Exists(gameBinaryPath) || !majorGameVersion.Contains(GetVersionValueFromClient(gameBinaryPath).Major))
++        var clientBinaryExists = File.Exists(gameBinaryPath);
++        Console.WriteLine($"Client candidate '{gameBinaryPath}' (exists: {clientBinaryExists})");
++        if (clientBinaryExists)
++            Console.WriteLine($"Detected version: {GetVersionValueFromClient(gameBinaryPath)}");
++
++        if (!clientBinaryExists || !majorGameVersion.Contains(GetVersionValueFromClient(gameBinaryPath).Major))
+         {
+             Console.ForegroundColor = ConsoleColor.Red;
+             Console.WriteLine($"[Error] No {gameVersion} client found.");
+@@ -212,6 +217,7 @@
+                 if (mbi.BaseAddress != 0)
+                 {
+                     NativeWindows.NtSuspendProcess(processInfo.ProcessHandle);
++                    memory.FindImageBase((int)gameAppData.Length);
+ 
+                     byte[] certBundleData = Convert.FromBase64String(Patches.Common.CertBundleData);
+ 
+@@ -233,30 +239,27 @@
+                             }, CancellationTokenSource.Token);
+                         }
+ 
+-                        // Wait for all direct memory patch tasks to complete,
+                         Task.WaitAll(new[]
+                         {
+-                            memory.PatchMemory(Patterns.Common.ConnectToModulus, Patches.Common.RsaModulus, "ConnectTo RsaModulus"),
+-
+                             // Recent clients have a different signing algorithm in EnterEncryptedMode.
+-                            clientVersion is (9, 2, 7, _) or (3, _, _, _) or (10, _, _, _) or (1, >= 14, >= 4, _)
+-                                ? memory.PatchMemory(Patterns.Common.CryptoEdPublicKey, Patches.Common.CryptoEdPublicKey, "GameCrypto Ed25519 PublicKey")
+-                                : memory.PatchMemory(Patterns.Common.CryptoRsaModulus, Patches.Common.RsaModulus, "GameCrypto RsaModulus"),
+-
+-                            memory.PatchMemory(Patterns.Common.Portal, Patches.Common.Portal, "Login Portal"),
+-                            memory.PatchMemory(Patterns.Windows.LauncherLogin, Patches.Windows.LauncherLogin, "Launcher Login Registry")
++                            clientVersion is (9, 2, 7, _) or (3, _, _, _) or (10, _, _, _) or (11, _, _, _) or (12, _, _, _) or (1, >= 14, >= 4, _)
++                                ? memory.PatchMemory(Patterns.Common.CryptoEdPublicKey, Patches.Common.CryptoEdPublicKey, "GameCrypto Ed25519 PublicKey", true)
++                                : memory.PatchMemory(Patterns.Common.CryptoRsaModulus, Patches.Common.RsaModulus, "GameCrypto RsaModulus")
+                         }, CancellationTokenSource.Token);
++
++                        if (clientVersion.Major < 12)
++                        {
++                            Task.WaitAll(new[]
++                            {
++                                memory.PatchMemory(Patterns.Common.Portal, Patches.Common.Portal, "Login Portal"),
++                                memory.PatchMemory(Patterns.Windows.LauncherLogin, Patches.Windows.LauncherLogin, "Launcher Login Registry")
++                            }, CancellationTokenSource.Token);
++                        }
+                     }
+ 
+                     NativeWindows.NtResumeProcess(processInfo.ProcessHandle);
+ 
+-                    // Enable anti crash in dev mode, custom file mode or static auth seed mode.
+-#if CUSTOM_FILES
+-                    var antiCrash = true;
+-#else
+-                    var antiCrash = legacyCertMode || commandLineResult.HasOption(LaunchOptions.UseStaticAuthSeed) ||
+-                                commandLineResult.GetValueForOption(LaunchOptions.DevMode) && LaunchOptions.IsDevModeAllowed;
+-#endif
++                    var antiCrash = false;
+ 
+                     WaitForUnpack(ref processInfo, memory, ref mbi, gameAppData, antiCrash);
+ 
+@@ -270,7 +273,7 @@
+                                 memory.QueuePatch(Patterns.Windows.CertCommonName, Patches.Windows.CertCommonName, "CertCommonName", 5)
+                             }, CancellationTokenSource.Token);
+                         }
+-                        else if (LaunchOptions.IsDevModeAllowed && commandLineResult.GetValueForOption(LaunchOptions.DevMode))
++                        else if (clientVersion.Major < 12 && LaunchOptions.IsDevModeAllowed && commandLineResult.GetValueForOption(LaunchOptions.DevMode))
+                         {
+                             Task.WaitAll(new[]
+                             {
+@@ -317,7 +320,7 @@
+ 
+                     NativeWindows.NtResumeProcess(processInfo.ProcessHandle);
+ 
+-                    if (memory.RemapAndPatch(antiCrash))
++                    if (memory.RemapAndPatch(false))
+                     {
+                         Console.WriteLine("Done :) ");
+ 
+--- a/src/Misc/Helpers.cs
++++ b/src/Misc/Helpers.cs
+@@ -20,6 +20,8 @@
+     public static (int Major, int Minor, int Revision, int Build) GetVersionValueFromClient(string fileName)
+     {
+         var fileVersionInfo = FileVersionInfo.GetVersionInfo(fileName);
++        if (Version.TryParse(fileVersionInfo.FileVersion, out var version))
++            return (version.Major, version.Minor, version.Build, version.Revision);
+ 
+         return (fileVersionInfo.FileMajorPart, fileVersionInfo.FileMinorPart,
+                 fileVersionInfo.FileBuildPart, fileVersionInfo.FilePrivatePart);

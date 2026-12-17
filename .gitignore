@@ -1,0 +1,84 @@
+# Local configuration and downloaded source
+.work/
+config/local.conf
+
+# Build products and runtime state
+build/
+bin/
+*.o
+*.a
+*.so
+*.dll
+*.exe
+*.pdb
+*.log
+*.pid
+*.fifo
+*.sock
+*.pkt
+*.dmp
+__pycache__/
+*.py[cod]
+
+# TLS material and secrets
+*.key
+*.pem
+*.crt
+*.pfx
+.env
+.env.*
+*secret*
+*credential*
+
+# Client installations, screenshots, crash reports, and captures
+Wow*.exe
+_world/
+_retail_/
+_ptr_/
+_xptr_/
+Cache/
+Data/
+Errors/
+Screenshots/
+*.bin
+*.dat
+*.dump
+*.png
+*.jpg
+*.jpeg
+
+# Extracted or generated game/server data
+dbc/
+maps/
+vmaps/
+mmaps/
+gt/
+Cameras/
+hotfixes/
+*.db2
+*.dbc
+*.wdt
+*.adt
+*.map
+*.vmtree
+*.vmtile
+*.dtree
+!config/opcodes-12.2.map
+
+# Database contents and backups
+database/
+*.sql.gz
+*.sql.zip
+*.sqlite
+*.sqlite3
+*.sql.local
+.build.info
+*.build.info
+Config.wtf
+WTF/
+
+# Editors and operating systems
+.vscode/
+.idea/
+.DS_Store
+*~

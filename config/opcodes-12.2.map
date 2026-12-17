@@ -1,0 +1,68 @@
+# Wire opcode mappings for client build 12.2.0.71330 only.
+# Syntax: opcodeprobe <source opcode, decimal> <replacement opcode, decimal>
+# The table is sent to the patched worldserver through its local console FIFO.
+# 2852126720 = isolation level, 2852126721 = EEM region group,
+# 2852126724 = EEM pre-send delay, 2852126726 = CMSG family mapping.
+
+# Authentication and glue
+opcodeprobe 4980736 5570560
+opcodeprobe 4653057 4456449
+opcodeprobe 4980740 5570564
+opcodeprobe 2852126721 1
+opcodeprobe 4653061 4456453
+opcodeprobe 4521985 4718593
+opcodeprobe 2852126726 17731
+opcodeprobe 4522008 5373952
+opcodeprobe 4522863 4719139
+opcodeprobe 4522848 4719123
+opcodeprobe 4784128 5308416
+opcodeprobe 4784129 5308417
+opcodeprobe 4522421 4784148
+opcodeprobe 4522419 4784146
+opcodeprobe 4784142 5308425
+opcodeprobe 4522083 5832704
+opcodeprobe 4522084 5832705
+opcodeprobe 4784131 5308419
+opcodeprobe 4784130 5308418
+opcodeprobe 4522673 4718989
+opcodeprobe 4522671 4718987
+opcodeprobe 4522672 4718988
+
+# Object delivery, movement, world entry, and exploration commands
+opcodeprobe 6029312 7012352
+opcodeprobe 6160384 7143424
+opcodeprobe 6160436 7143476
+opcodeprobe 6160437 7143477
+opcodeprobe 6160438 7143478
+opcodeprobe 6160445 7143485
+opcodeprobe 6160446 7143486
+opcodeprobe 4390981 4259909
+opcodeprobe 6160416 7143456
+opcodeprobe 6160418 7143458
+opcodeprobe 6160420 7143460
+opcodeprobe 6160422 7143462
+opcodeprobe 2852126726 16193
+opcodeprobe 4391003 4259931
+opcodeprobe 4129104 3998029
+opcodeprobe 4522368 4718664
+opcodeprobe 4522480 4718899
+opcodeprobe 4522031 4718624
+opcodeprobe 4390912 4259840
+opcodeprobe 4390914 4259842
+opcodeprobe 4390958 4259886
+opcodeprobe 4390934 4259862
+opcodeprobe 4390918 4259846
+opcodeprobe 4390935 4259863
+opcodeprobe 4390984 4259912
+opcodeprobe 4390985 4259913
+opcodeprobe 4390953 4259881
+opcodeprobe 4390955 4259883
+opcodeprobe 4390975 4259903
+opcodeprobe 4390988 4259916
+opcodeprobe 4522027 4718620
+opcodeprobe 4522097 4718621
+
+# Known spells and native GM chat
+opcodeprobe 6750233 7798809
+opcodeprobe 4849665 5439489
+opcodeprobe 2949155 2883619

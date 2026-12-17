@@ -1,0 +1,29 @@
+# Copy this file to config/local.conf and replace the example paths.
+# config/local.conf is ignored by Git.
+
+WOW_ROOT="/path/to/World of Warcraft"
+WOW_PRODUCT="_xptr_"
+WOW_BINARY="WowT.exe"
+
+# This directory must directly contain dbc/, maps/, vmaps/, and gt/.
+GAME_DATA_DIR="/path/to/server-data"
+
+# Build this separately from the patched launcher, or point to an existing build.
+LAUNCHER_EXE="$MIDNIGHT_ROOT/.work/launcher-publish/Arctium WoW Launcher.exe"
+
+# Anonymous public CDN cache; set to 0 for a fully preinstalled client.
+ENABLE_CDN_MIRROR=1
+
+# Optional: your own repaired .build.info copy with an active wowxptr 71330 row.
+# It is bind-mounted only inside the sandbox; the real client file is unchanged.
+# BUILD_INFO_OVERLAY="$MIDNIGHT_ROOT/.work/build-info-with-xptr"
+
+# Optional existing source/build and tool overrides:
+# TC_SOURCE_DIR="/path/to/TrinityCore"
+# TC_BUILD_DIR="$TC_SOURCE_DIR/build"
+# BIN_DIR="$TC_BUILD_DIR/bin/RelWithDebInfo/bin"
+# MARIADB_BIN="/usr/bin/mariadb"
+# MARIADB_ADMIN_BIN="/usr/bin/mariadb-admin"
+# MARIADBD_BIN="/usr/bin/mariadbd"
+# XDOTOOL_BIN="/usr/bin/xdotool"
+# XCLIP_BIN="/usr/bin/xclip"
