@@ -1,4 +1,4 @@
-# Midnight 12.2 xPTR local exploration prototype
+# 12.2 xPTR local exploration prototype
 
 Text/source-only research package for the **12.2.0.71330 xPTR** World of Warcraft client and a pinned TrinityCore revision. The verified local flow reaches character select, enters the world, supports exploration GM commands, and renders the tested destinations listed below.
 
