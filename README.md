@@ -32,8 +32,8 @@ You must supply these locally from your own installation and normal TrinityCore 
 2. A fully installed **12.2.0.71330 xPTR** client, including all content needed for the maps you intend to visit, or permission for the anonymous host-side CDN helper to cache missing public files. The client itself has no external network route and uses hardware DX12.
 3. Server-ready `dbc/`, `maps/`, `vmaps/`, and `gt/` extracted from that client. Do not commit these files.
 4. Initialized auth, characters, world, and hotfixes databases matching the pinned core, with the required 12.2 hotfix data. Follow the normal TrinityCore database installation procedure. Only schema changes and the synthetic Explorer seed are included here.
-5. A local custom-server launcher executable that Wine can run. Use an existing local build, or build the patched Arctium launcher on Linux with the .NET 8 SDK where that target is supported. Store the executable outside Git or under ignored `.work/`.
-
+5. A local custom-server launcher executable that Wine can run. Use an existing local build, or build the patched Arctium launcher on Linux with the .NET 8 SDK where that target is supported.
+   
 The client talks only to loopback. By default, an in-namespace CDN mirror serves cached public content; on a miss, a host-side helper fetches anonymous public CDN files with a generic user agent. It handles no account, login, or identity data. Cache files stay under ignored `.work/`. Set `ENABLE_CDN_MIRROR=0` in `config/local.conf` for a fully preinstalled client with no host-side fetching.
 
 ## Setup
